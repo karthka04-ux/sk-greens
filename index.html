@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SK Greens - Sri Karthikeya Agro Foods & Service</title>
+  <style>
+    :root {
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --bg: #f4f7f4;
+      --card: #ffffff;
+      --text: #1c241d;
+      --border: #dce5dd;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 32px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    header h1 { font-size: 1.2rem; letter-spacing: 0.3px; }
+    header p { font-size: 0.85rem; opacity: 0.92; margin-top: 4px; }
+
+    .container {
+      max-width: 640px;
+      margin: 16px auto;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      color: var(--primary);
+    }
+
+    .form-group { margin-bottom: 12px; }
+
+    label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #c5d1c7;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    textarea { min-height: 85px; resize: vertical; }
+
+    .btn-send {
+      width: 100%;
+      padding: 13px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-send:active { transform: scale(0.99); }
+
+    .status-msg {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+      background: #e8f5e9;
+      color: var(--primary);
+      border: 1px solid #a5d6a7;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>SK Greens — Sri Karthikeya Agro Foods & Service</h1>
+    <p>Order • Feedback • Complaint</p>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <h2>Order / Feedback / Complaint</h2>
+      <form id="customerForm" onsubmit="handleSend(event)">
+        <div class="form-group">
+          <label for="custName">Name *</label>
+          <input type="text" id="custName" required placeholder="Enter your name" />
+        </div>
+
+        <div class="form-group">
+          <label for="custPhone">Mobile Number *</label>
+          <input type="tel" id="custPhone" required pattern="[0-9+\-\s]{10,15}" placeholder="Enter mobile number" />
+        </div>
+
+        <div class="form-group">
+          <label for="entryType">Type *</label>
+          <select id="entryType" required>
+            <option value="Order">Order</option>
+            <option value="Feedback">Feedback</option>
+            <option value="Complaint">Complaint</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="itemSelect">Product / Item</label>
+          <select id="itemSelect">
+            <option value="General">General</option>
+            <option value="Araikeerai">Araikeerai</option>
+            <option value="Sirukeerai">Sirukeerai</option>
+            <option value="Pulichakeerai">Pulichakeerai</option>
+            <option value="Manathakkali Keerai">Manathakkali Keerai</option>
+            <option value="Ponnanganni Keerai">Ponnanganni Keerai</option>
+            <option value="Thandukeerai">Thandukeerai</option>
+            <option value="Drumstick">Drumstick</option>
+            <option value="Ladies Finger">Ladies Finger</option>
+            <option value="Broad Beans">Broad Beans</option>
+            <option value="Cluster Beans">Cluster Beans</option>
+            <option value="Bitter Gourd">Bitter Gourd</option>
+            <option value="Ridge Gourd">Ridge Gourd</option>
+            <option value="Beetroot">Beetroot</option>
+            <option value="Carrot">Carrot</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="details">Details (Order qty / Feedback / Complaint) *</label>
+          <textarea id="details" required placeholder="Write your order details, feedback, or complaint..."></textarea>
+        </div>
+
+        <button type="submit" class="btn-send">Send</button>
+        <div id="statusMsg" class="status-msg"></div>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const WHATSAPP_NUMBER = "918015803590";
+    const STORAGE_KEY = "sk_greens_submissions_v1";
+
+    function getEntries() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function buildWhatsAppUrl(entry) {
+      const text = [
+        "*SK Greens - New Submission*",
+        `Type: ${entry.type}`,
+        `Name: ${entry.name}`,
+        `Phone: ${entry.phone}`,
+        `Item: ${entry.item}`,
+        `Details: ${entry.details}`,
+        `Time: ${entry.timestamp}`
+      ].join("\n");
+      return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    }
+
+    function handleSend(e) {
+      e.preventDefault();
+
+      const entry = {
+        id: Date.now(),
+        name: document.getElementById("custName").value.trim(),
+        phone: document.getElementById("custPhone").value.trim(),
+        type: document.getElementById("entryType").value,
+        item: document.getElementById("itemSelect").value,
+        details: document.getElementById("details").value.trim(),
+        timestamp: new Date().toLocaleString("en-IN")
+      };
+
+      const entries = getEntries();
+      entries.unshift(entry);
+      saveEntries(entries);
+
+      const waUrl = buildWhatsAppUrl(entry);
+      const statusEl = document.getElementById("statusMsg");
+      statusEl.style.display = "block";
+      statusEl.innerHTML = `Submitted! Opening WhatsApp... <a href="${waUrl}" target="_blank" rel="noopener">Open WhatsApp</a>`;
+
+      document.getElementById("customerForm").reset();
+      window.open(waUrl, "_blank", "noopener");
+    }
+  </script>
+</body>
+</html>

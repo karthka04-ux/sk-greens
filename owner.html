@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Dashboard - SK Greens</title>
+  <style>
+    :root {
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --bg: #f4f7f4;
+      --card: #ffffff;
+      --text: #1c241d;
+      --muted: #5c6b5e;
+      --border: #dce5dd;
+      --danger: #c62828;
+      --warn: #ef6c00;
+      --info: #1565c0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    header h1 { font-size: 1.2rem; letter-spacing: 0.3px; }
+    header p { font-size: 0.85rem; opacity: 0.92; margin-top: 4px; }
+
+    .sub-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: #e9f1ea;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .sub-tab-btn {
+      width: 100%;
+      padding: 10px 8px;
+      border: 1px solid #c9d8cb;
+      border-radius: 8px;
+      background: #ffffff;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .sub-tab-btn.active {
+      color: #ffffff;
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 14px auto;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    .card h2, .card h3 { color: var(--primary); margin-bottom: 10px; }
+    .card h2 { font-size: 1.05rem; }
+    .card h3 { font-size: 0.96rem; }
+
+    select, button {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #c5d1c7;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 0;
+      align-items: center;
+    }
+
+    .btn-secondary { background: #eef4ef; color: var(--text); font-weight: 600; }
+    .btn-print { background: #e3f2fd; color: var(--info); border-color: #90caf9 !important; font-weight: 700; }
+    .btn-danger { background: #ffebee; color: var(--danger); border-color: #ef9a9a !important; font-weight: 600; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      background: #f9fcf9;
+    }
+
+    .kpi-num { font-size: 1.2rem; font-weight: 800; color: var(--primary); }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .alert-box {
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-left: 4px solid var(--warn);
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 0.86rem;
+    }
+
+    .alert-box.danger-alert {
+      background: #ffebee;
+      border-color: #ffcdd2;
+      border-left-color: var(--danger);
+    }
+
+    .section-box {
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .box-growth { background: #f1f8e9; border-left: 5px solid #2e7d32; }
+    .box-low { background: #fff8e1; border-left: 5px solid #ef6c00; }
+    .box-comp { background: #ffebee; border-left: 5px solid #c62828; }
+
+    .pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.1);
+    }
+
+    .donut-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin: 10px 0 16px;
+    }
+
+    .donut-chart {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: #e0e7e1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .donut-hole {
+      width: 106px;
+      height: 106px;
+      border-radius: 50%;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+    }
+
+    .donut-total { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
+    .donut-sub { font-size: 0.7rem; color: var(--muted); }
+
+    .legend-list {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      background: #f9fcf9;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .seq-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: #ffffff;
+    }
+
+    .seq-card.seq-complaint {
+      border-left-color: var(--danger);
+      background: #fffafa;
+    }
+
+    .seq-header {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .seq-lines div {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      padding: 2px 0;
+      border-bottom: 1px dashed #eef3ee;
+    }
+
+    .seq-lines div:last-child { border-bottom: none; }
+
+    .entry-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fcfefd;
+    }
+
+    .entry-item.complaint-card {
+      border-color: #ef9a9a;
+      background: #fffafa;
+    }
+
+    .entry-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .badge-Order { background: #e3f2fd; color: var(--info); }
+    .badge-Feedback { background: #e8f5e9; color: var(--primary); }
+    .badge-Complaint { background: #ffebee; color: var(--danger); }
+
+    .entry-meta { font-size: 0.78rem; color: var(--muted); }
+    .entry-details { font-size: 0.9rem; margin: 6px 0 10px; white-space: pre-line; }
+
+    .wa-link-btn {
+      display: inline-block;
+      padding: 6px 10px;
+      background: #25d366;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .hidden { display: none; }
+
+    @media (max-width: 480px) {
+      .kpi-grid, .legend-list { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      .sub-tabs, .toolbar, .wa-link-btn, .btn-print, .btn-secondary, .btn-danger {
+        display: none !important;
+      }
+      body { background: #fff; padding-bottom: 0; }
+      .card, .seq-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>SK Greens — Owner Dashboard</h1>
+    <p>Sri Karthikeya Agro Foods & Service</p>
+  </header>
+
+  <div class="sub-tabs">
+    <button type="button" class="sub-tab-btn active" id="tabP1" onclick="switchOwnerPage('p1')">1. Overview</button>
+    <button type="button" class="sub-tab-btn" id="tabP2" onclick="switchOwnerPage('p2')">2. Growth & Complaints</button>
+    <button type="button" class="sub-tab-btn" id="tabP3" onclick="switchOwnerPage('p3')">3. Round Chart</button>
+    <button type="button" class="sub-tab-btn" id="tabP4" onclick="switchOwnerPage('p4')">4. Customer Sheet</button>
+  </div>
+
+  <div class="container">
+    <!-- Filter & Action Toolbar -->
+    <div class="card">
+      <div class="toolbar">
+        <select id="periodFilter" onchange="refreshAll()">
+          <option value="7">Last 7 Days</option>
+          <option value="30">Last 1 Month</option>
+          <option value="ALL">All Time</option>
+        </select>
+
+        <select id="filterType" onchange="refreshAll()">
+          <option value="ALL">All Types</option>
+          <option value="Order">Order</option>
+          <option value="Feedback">Feedback</option>
+          <option value="Complaint">Complaint</option>
+        </select>
+
+        <button type="button" class="btn-print" onclick="printCurrentOrSheet()">Print Report</button>
+        <button type="button" class="btn-secondary" onclick="exportCSV()">Export CSV</button>
+        <button type="button" class="btn-danger" onclick="clearEntries()">Clear All</button>
+      </div>
+    </div>
+
+    <!-- PAGE 1: OVERVIEW & SUBMISSIONS LIST -->
+    <section id="pageP1" class="page-section">
+      <div class="card">
+        <h2>Summary</h2>
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-num" id="kpiOrders">0</div>
+            <div class="kpi-label">Orders</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-num" id="kpiFeedback">0</div>
+            <div class="kpi-label">Feedback</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-num" id="kpiComplaints" style="color: var(--danger);">0</div>
+            <div class="kpi-label">Complaints</div>
+          </div>
+        </div>
+        <div id="complaintNotes" class="alert-box"></div>
+      </div>
+
+      <div class="card">
+        <h3>Submissions List (<span id="entryCount">0</span>)</h3>
+        <div id="entriesList"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: GROWTH, LOW SALES & COMPLAINTS SEPARATELY -->
+    <section id="pageP2" class="page-section hidden">
+      <div class="card">
+        <h2>Growth, Low Movement & Complaints</h2>
+
+        <div class="section-box box-growth">
+          <strong style="color: #1b5e20;">High Growth / Good Movement (Orders)</strong>
+          <div id="growthList" class="pill-list"></div>
+        </div>
+
+        <div class="section-box box-low">
+          <strong style="color: #e65100;">Low Movement / No Orders</strong>
+          <div id="lowList" class="pill-list"></div>
+        </div>
+
+        <div class="section-box box-comp">
+          <strong style="color: #b71c1c;">High Complaints (Needs Attention)</strong>
+          <div id="complaintBreakdownList" class="pill-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: ROUND CHART & TOP/LOW SALES RANKING -->
+    <section id="pageP3" class="page-section hidden">
+      <div class="card">
+        <h2>Order / Sale Share (Round Chart)</h2>
+        <div class="donut-wrap">
+          <div class="donut-chart" id="donutChart">
+            <div class="donut-hole">
+              <div class="donut-total" id="donutTotal">0</div>
+              <div class="donut-sub">Total Orders</div>
+            </div>
+          </div>
+          <div class="legend-list" id="donutLegend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Top Selling vs Least / Zero Selling Items</h3>
+        <div id="salesRanking"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: ONE-BY-ONE CUSTOMER DETAILS SHEET (PRINTABLE) -->
+    <section id="pageP4" class="page-section hidden">
+      <div class="card">
+        <div class="entry-top" style="margin-bottom: 10px;">
+          <h2 style="margin-bottom: 0;">Customer Details Sheet (<span id="sheetCount">0</span>)</h2>
+          <button type="button" class="btn-print" onclick="window.print()">Print Sheet</button>
+        </div>
+        <p class="entry-meta" style="margin-bottom: 12px;">
+          Each customer entry shown one by one: Name, Mobile Number, Type, Item & Details.
+        </p>
+        <div id="customerSheetList"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const WHATSAPP_NUMBER = "918015803590";
+    const STORAGE_KEY = "sk_greens_submissions_v1";
+
+    const ALL_ITEMS = [
+      "Araikeerai", "Sirukeerai", "Pulichakeerai", "Manathakkali Keerai",
+      "Ponnanganni Keerai", "Thandukeerai", "Drumstick", "Ladies Finger",
+      "Broad Beans", "Cluster Beans", "Bitter Gourd", "Ridge Gourd",
+      "Beetroot", "Carrot", "General"
+    ];
+
+    const CHART_COLORS = [
+      "#1b5e20", "#2e7d32", "#43a047", "#66bb6a", "#81c784",
+      "#0277bd", "#0288d1", "#00838f", "#f9a825", "#ef6c00",
+      "#d84315", "#ad1457", "#6a1b9a", "#455a64", "#78909c"
+    ];
+
+    function switchOwnerPage(pageKey) {
+      ["p1", "p2", "p3", "p4"].forEach(k => {
+        document.getElementById("page" + k.toUpperCase()).classList.toggle("hidden", k !== pageKey);
+        document.getElementById("tab" + k.toUpperCase()).classList.toggle("active", k === pageKey);
+      });
+    }
+
+    function printCurrentOrSheet() {
+      window.print();
+    }
+
+    function getEntries() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function filterByPeriod(entries, periodVal) {
+      if (periodVal === "ALL") return entries;
+      const days = Number(periodVal);
+      const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+      return entries.filter(item => Number(item.id || 0) >= cutoff);
+    }
+
+    function buildWhatsAppUrl(entry) {
+      const text = [
+        "*SK Greens - New Submission*",
+        `Type: ${entry.type}`,
+        `Name: ${entry.name}`,
+        `Phone: ${entry.phone}`,
+        `Item: ${entry.item}`,
+        `Details: ${entry.details}`,
+        `Time: ${entry.timestamp}`
+      ].join("\n");
+      return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    }
+
+    function refreshAll() {
+      const periodVal = document.getElementById("periodFilter").value;
+      const typeFilter = document.getElementById("filterType").value;
+
+      const allEntries = getEntries();
+      const periodEntries = filterByPeriod(allEntries, periodVal);
+
+      const orderEntries = periodEntries.filter(e => e.type === "Order");
+      const feedbackEntries = periodEntries.filter(e => e.type === "Feedback");
+      const complaintEntries = periodEntries.filter(e => e.type === "Complaint");
+
+      document.getElementById("kpiOrders").textContent = orderEntries.length;
+      document.getElementById("kpiFeedback").textContent = feedbackEntries.length;
+      document.getElementById("kpiComplaints").textContent = complaintEntries.length;
+
+      const orderCounts = {};
+      const complaintCounts = {};
+      ALL_ITEMS.forEach(it => {
+        orderCounts[it] = 0;
+        complaintCounts[it] = 0;
+      });
+
+      orderEntries.forEach(e => {
+        orderCounts[e.item] = (orderCounts[e.item] || 0) + 1;
+      });
+
+      complaintEntries.forEach(e => {
+        complaintCounts[e.item] = (complaintCounts[e.item] || 0) + 1;
+      });
+
+      const notesEl = document.getElementById("complaintNotes");
+      const sortedComplaints = Object.entries(complaintCounts)
+        .filter(([, cnt]) => cnt > 0)
+        .sort((a, b) => b[1] - a[1]);
+
+      if (!sortedComplaints.length) {
+        notesEl.className = "alert-box";
+        notesEl.innerHTML = `<strong>Complaint Notes:</strong> No complaints in this selected period.`;
+      } else {
+        notesEl.className = "alert-box danger-alert";
+        notesEl.innerHTML = `
+          <div><strong>Highest Complaint Item:</strong> ${escapeHtml(sortedComplaints[0][0])} (${sortedComplaints[0][1]})</div>
+          <div style="margin-top:4px;font-size:0.82rem;"><strong>All Complaints:</strong> ${sortedComplaints.map(([k, v]) => `${escapeHtml(k)} (${v})`).join(", ")}</div>
+        `;
+      }
+
+      const sortedOrders = Object.entries(orderCounts).sort((a, b) => b[1] - a[1]);
+      const maxOrder = sortedOrders.length ? sortedOrders[0][1] : 0;
+
+      const growthItems = sortedOrders.filter(([, cnt]) => cnt > 0 && cnt >= Math.max(1, maxOrder * 0.5));
+      const lowItems = sortedOrders.filter(([, cnt]) => cnt === 0 || (maxOrder > 1 && cnt < maxOrder * 0.5));
+
+      document.getElementById("growthList").innerHTML = growthItems.length
+        ? growthItems.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
+        : `<span class="entry-meta">No high-growth orders yet in this period.</span>`;
+
+      document.getElementById("lowList").innerHTML = lowItems.length
+        ? lowItems.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
+        : `<span class="entry-meta">All items have strong movement.</span>`;
+
+      document.getElementById("complaintBreakdownList").innerHTML = sortedComplaints.length
+        ? sortedComplaints.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
+        : `<span class="entry-meta">No complaints in this period.</span>`;
+
+      const activeOrders = sortedOrders.filter(([, cnt]) => cnt > 0);
+      const totalOrders = orderEntries.length;
+      document.getElementById("donutTotal").textContent = totalOrders;
+
+      const donutEl = document.getElementById("donutChart");
+      const legendEl = document.getElementById("donutLegend");
+
+      if (!totalOrders) {
+        donutEl.style.background = "#e0e7e1";
+        legendEl.innerHTML = `<p class="entry-meta">No orders in selected period for round chart.</p>`;
+      } else {
+        let currentDeg = 0;
+        const segments = activeOrders.map(([itemName, cnt], idx) => {
+          const color = CHART_COLORS[idx % CHART_COLORS.length];
+          const deg = (cnt / totalOrders) * 360;
+          const start = currentDeg.toFixed(2);
+          const end = (currentDeg + deg).toFixed(2);
+          currentDeg += deg;
+          return `${color} ${start}deg ${end}deg`;
+        });
+        donutEl.style.background = `conic-gradient(${segments.join(", ")})`;
+
+        legendEl.innerHTML = activeOrders.map(([itemName, cnt], idx) => {
+          const color = CHART_COLORS[idx % CHART_COLORS.length];
+          const pct = Math.round((cnt / totalOrders) * 100);
+          return `
+            <div class="legend-item">
+              <span class="dot" style="background:${color};"></span>
+              <span><strong>${escapeHtml(itemName)}</strong>: ${cnt} (${pct}%)</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const top3 = activeOrders.slice(0, 3);
+      const zeroOrLow = sortedOrders.filter(([, cnt]) => cnt === 0).slice(0, 6);
+      document.getElementById("salesRanking").innerHTML = `
+        <div style="margin-bottom:10px;">
+          <strong>Top Selling:</strong>
+          ${top3.length ? top3.map(([k, v]) => `${escapeHtml(k)} (${v})`).join(", ") : "None"}
+        </div>
+        <div>
+          <strong>Zero / Not Ordered Yet:</strong>
+          ${zeroOrLow.length ? zeroOrLow.map(([k]) => escapeHtml(k)).join(", ") : "All items ordered"}
+        </div>
+      `;
+
+      const filteredList = periodEntries.filter(e => typeFilter === "ALL" || e.type === typeFilter);
+      document.getElementById("entryCount").textContent = filteredList.length;
+      document.getElementById("sheetCount").textContent = filteredList.length;
+
+      const listEl = document.getElementById("entriesList");
+      const sheetEl = document.getElementById("customerSheetList");
+
+      if (!filteredList.length) {
+        listEl.innerHTML = `<p class="entry-meta">No entries found for this filter.</p>`;
+        sheetEl.innerHTML = `<p class="entry-meta">No customer entries found for this filter.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filteredList.map(entry => `
+        <div class="entry-item ${entry.type === "Complaint" ? "complaint-card" : ""}">
+          <div class="entry-top">
+            <span class="badge badge-${entry.type}">${entry.type}</span>
+            <span class="entry-meta">${escapeHtml(entry.timestamp)}</span>
+          </div>
+          <div><strong>${escapeHtml(entry.name)}</strong> • ${escapeHtml(entry.phone)} • <em>${escapeHtml(entry.item)}</em></div>
+          <div class="entry-details">${escapeHtml(entry.details)}</div>
+          <a class="wa-link-btn" href="${buildWhatsAppUrl(entry)}" target="_blank" rel="noopener">Redirect to WhatsApp</a>
+        </div>
+      `).join("");
+
+      sheetEl.innerHTML = filteredList.map((entry, index) => `
+        <div class="seq-card ${entry.type === "Complaint" ? "seq-complaint" : ""}">
+          <div class="seq-header">#${index + 1} • ${escapeHtml(entry.timestamp)}</div>
+          <div class="seq-lines">
+            <div><strong>Name:</strong> ${escapeHtml(entry.name)}</div>
+            <div><strong>Mobile Number:</strong> ${escapeHtml(entry.phone)}</div>
+            <div><strong>Type:</strong> ${escapeHtml(entry.type)}</div>
+            <div><strong>Item:</strong> ${escapeHtml(entry.item)}</div>
+            <div><strong>Details:</strong> ${escapeHtml(entry.details)}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const entries = getEntries();
+      if (!entries.length) return alert("No data to export.");
+      const headers = ["Timestamp", "Type", "Name", "Phone", "Item", "Details"];
+      const rows = entries.map(r => [r.timestamp, r.type, r.name, r.phone, r.item, r.details].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sk_greens_submissions.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearEntries() {
+      if (!confirm("Clear all saved entries from this browser?")) return;
+      saveEntries([]);
+      refreshAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
