@@ -112,40 +112,49 @@
 
     .toast-banner {
       position: fixed;
-      top: 14px;
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      width: calc(100% - 28px);
-      max-width: 520px;
-      background: #1b5e20;
+      width: calc(100% - 24px);
+      max-width: 560px;
+      background: linear-gradient(135deg, #1b5e20, #2e7d32);
       color: #fff;
-      padding: 12px 14px;
-      border-radius: 10px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 2px solid rgba(255,255,255,0.35);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.3);
       z-index: 9999;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      font-size: 0.88rem;
+      gap: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.4;
       animation: slideDown 0.25s ease;
     }
 
     .toast-banner.complaint-toast {
-      background: #b71c1c;
+      background: linear-gradient(135deg, #b71c1c, #d32f2f);
     }
 
     .toast-close {
-      background: rgba(255,255,255,0.2);
-      color: #fff;
+      background: #ffffff;
+      color: #1b5e20;
       border: none;
-      padding: 4px 9px;
-      border-radius: 6px;
-      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .toast-banner.complaint-toast .toast-close {
+      color: #b71c1c;
     }
 
     @keyframes slideDown {
-      from { opacity: 0; transform: translate(-50%, -14px); }
+      from { opacity: 0; transform: translate(-50%, -18px); }
       to { opacity: 1; transform: translate(-50%, 0); }
     }
 
@@ -423,7 +432,7 @@
           <option value="Complaint">Complaint</option>
         </select>
 
-        <button type="button" id="soundToggleBtn" class="btn-sound-off" onclick="toggleSoundAlert()">Sound: OFF</button>
+        <button type="button" id="soundToggleBtn" class="btn-sound-on" onclick="toggleSoundAlert()">Sound: ON</button>
         <button type="button" class="btn-print" onclick="printCurrentOrSheet()">Print Report</button>
         <button type="button" class="btn-secondary" onclick="exportCSV()">Export CSV</button>
         <button type="button" class="btn-danger" onclick="clearEntries()">Clear All</button>
@@ -545,6 +554,7 @@
 
     const WHATSAPP_NUMBER = "918015803590";
     const STORAGE_KEY = "sk_greens_submissions_v1";
+    const SOUND_PREF_KEY = "sk_greens_sound_enabled_v1";
 
     const ALL_ITEMS = [
       "Araikeerai", "Sirukeerai", "Pulichakeerai", "Manathakkali Keerai",
@@ -561,10 +571,33 @@
 
     let cachedEntries = [];
     let hasInitialSnapshot = false;
-    let soundEnabled = false;
+    let soundEnabled = localStorage.getItem(SOUND_PREF_KEY) !== "false";
     let audioCtx = null;
     let lastKnownIds = new Set();
     let toastTimer = null;
+
+    function syncSoundButtonUI() {
+      const btn = document.getElementById("soundToggleBtn");
+      if (soundEnabled) {
+        btn.textContent = "Sound: ON";
+        btn.className = "btn-sound-on";
+      } else {
+        btn.textContent = "Sound: OFF";
+        btn.className = "btn-sound-off";
+      }
+    }
+
+    async function ensureAudioUnlocked() {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+      } catch {}
+    }
 
     function playAlertChime() {
       if (!soundEnabled) return;
@@ -596,33 +629,28 @@
     }
 
     async function toggleSoundAlert() {
-      const btn = document.getElementById("soundToggleBtn");
       soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_PREF_KEY, soundEnabled ? "true" : "false");
+      syncSoundButtonUI();
 
       if (soundEnabled) {
-        try {
-          if (!audioCtx) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          }
-          if (audioCtx.state === "suspended") {
-            await audioCtx.resume();
-          }
-          playAlertChime();
-        } catch {}
+        await ensureAudioUnlocked();
+        playAlertChime();
 
         if ("Notification" in window && Notification.permission === "default") {
           try { await Notification.requestPermission(); } catch {}
         }
-
-        btn.textContent = "Sound: ON";
-        btn.className = "btn-sound-on";
         showToast("Sound & Notification Alerts Enabled", "Order");
       } else {
-        btn.textContent = "Sound: OFF";
-        btn.className = "btn-sound-off";
         showToast("Sound Alerts Muted", "Order");
       }
     }
+
+    window.addEventListener("pointerdown", () => {
+      if (soundEnabled) {
+        ensureAudioUnlocked();
+      }
+    }, { passive: true });
 
     function showToast(message, type) {
       const banner = document.getElementById("toastBanner");
@@ -969,6 +997,7 @@
       });
     }
 
+    syncSoundButtonUI();
     migrateLocalStorageIfNeeded().finally(() => {
       startRealtimeListener();
     });
