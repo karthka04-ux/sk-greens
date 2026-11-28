@@ -155,26 +155,38 @@
           <textarea id="details" required placeholder="Write your order details, feedback, or complaint..."></textarea>
         </div>
 
-        <button type="submit" class="btn-send">Send</button>
+        <button type="submit" id="sendBtn" class="btn-send">Send</button>
         <div id="statusMsg" class="status-msg"></div>
       </form>
     </section>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDSTacop56eCbq1Vv-yFYKg9",
+      authDomain: "sk-greens.firebaseapp.com",
+      projectId: "sk-greens",
+      storageBucket: "sk-greens.firebasestorage.app",
+      messagingSenderId: "329221461150",
+      appId: "1:329221461150:web:b9fab32c7ed7oecs94d7bf",
+      measurementId: "G-2E6HR8723C"
+    };[span_4](start_span)[span_4](end_span)
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
     const WHATSAPP_NUMBER = "918015803590";
     const STORAGE_KEY = "sk_greens_submissions_v1";
 
-    function getEntries() {
+    function saveFallbackLocal(entry) {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      } catch {
-        return [];
-      }
-    }
-
-    function saveEntries(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        list.unshift(entry);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch {}
     }
 
     function buildWhatsAppUrl(entry) {
@@ -190,11 +202,16 @@
       return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
     }
 
-    function handleSend(e) {
+    async function handleSend(e) {
       e.preventDefault();
 
+      const btn = document.getElementById("sendBtn");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+
+      const numericId = Date.now();
       const entry = {
-        id: Date.now(),
+        id: numericId,
         name: document.getElementById("custName").value.trim(),
         phone: document.getElementById("custPhone").value.trim(),
         type: document.getElementById("entryType").value,
@@ -203,9 +220,15 @@
         timestamp: new Date().toLocaleString("en-IN")
       };
 
-      const entries = getEntries();
-      entries.unshift(entry);
-      saveEntries(entries);
+      try {
+        await setDoc(doc(db, "submissions", String(numericId)), {
+          ...entry,
+          id: String(numericId)
+        });
+      } catch (err) {
+        console.warn("Firestore save fallback to localStorage:", err);
+        saveFallbackLocal(entry);
+      }
 
       const waUrl = buildWhatsAppUrl(entry);
       const statusEl = document.getElementById("statusMsg");
@@ -213,8 +236,12 @@
       statusEl.innerHTML = `Submitted! Opening WhatsApp... <a href="${waUrl}" target="_blank" rel="noopener">Open WhatsApp</a>`;
 
       document.getElementById("customerForm").reset();
+      btn.disabled = false;
+      btn.textContent = "Send";
       window.open(waUrl, "_blank", "noopener");
     }
+
+    window.handleSend = handleSend;
   </script>
 </body>
 </html>
