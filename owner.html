@@ -515,7 +515,34 @@
     </section>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      deleteDoc,
+      getDocs,
+      onSnapshot,
+      query,
+      orderBy,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDSTacop56eCbq1Vv-yFYKg9",
+      authDomain: "sk-greens.firebaseapp.com",
+      projectId: "sk-greens",
+      storageBucket: "sk-greens.firebasestorage.app",
+      messagingSenderId: "329221461150",
+      appId: "1:329221461150:web:b9fab32c7ed7oecs94d7bf",
+      measurementId: "G-2E6HR8723C"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const submissionsRef = collection(db, "submissions");
+
     const WHATSAPP_NUMBER = "918015803590";
     const STORAGE_KEY = "sk_greens_submissions_v1";
 
@@ -532,15 +559,12 @@
       "#d84315", "#ad1457", "#6a1b9a", "#455a64", "#78909c"
     ];
 
+    let cachedEntries = [];
+    let hasInitialSnapshot = false;
     let soundEnabled = false;
     let audioCtx = null;
     let lastKnownIds = new Set();
     let toastTimer = null;
-
-    function initKnownIds() {
-      const current = getEntries();
-      lastKnownIds = new Set(current.map(e => String(e.id)));
-    }
 
     function playAlertChime() {
       if (!soundEnabled) return;
@@ -627,21 +651,6 @@
       }
     }
 
-    function checkForNewEntries() {
-      const current = getEntries();
-      const currentIds = new Set(current.map(e => String(e.id)));
-      const newOnes = current.filter(e => !lastKnownIds.has(String(e.id)));
-
-      if (newOnes.length > 0) {
-        lastKnownIds = currentIds;
-        refreshAll();
-        triggerIncomingAlert(newOnes[0]);
-      } else if (currentIds.size !== lastKnownIds.size) {
-        lastKnownIds = currentIds;
-        refreshAll();
-      }
-    }
-
     function switchOwnerPage(pageKey) {
       ["p1", "p2", "p3", "p4"].forEach(k => {
         document.getElementById("page" + k.toUpperCase()).classList.toggle("hidden", k !== pageKey);
@@ -654,27 +663,48 @@
     }
 
     function getEntries() {
+      return cachedEntries;
+    }
+
+    async function migrateLocalStorageIfNeeded() {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      } catch {
-        return [];
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const localItems = JSON.parse(raw);
+        if (!Array.isArray(localItems) || !localItems.length) return;
+
+        const batch = writeBatch(db);
+        localItems.forEach((item, idx) => {
+          const id = String(item.id || (Date.now() + idx));
+          const docRef = doc(db, "submissions", id);
+          batch.set(docRef, {
+            id,
+            type: item.type || "Order",
+            name: item.name || "",
+            phone: item.phone || "",
+            item: item.item || "General",
+            details: item.details || "",
+            timestamp: item.timestamp || new Date().toLocaleString()
+          }, { merge: true });
+        });
+        await batch.commit();
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        console.warn("LocalStorage migration skipped:", err);
       }
     }
 
-    function saveEntries(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      lastKnownIds = new Set(list.map(e => String(e.id)));
-    }
-
-    function deleteSingleEntry(entryId) {
-      const all = getEntries();
-      const target = all.find(e => String(e.id) === String(entryId));
+    async function deleteSingleEntry(entryId) {
+      const target = cachedEntries.find(e => String(e.id) === String(entryId));
       const label = target ? `${target.name} (${target.type})` : "this entry";
       if (!confirm(`Delete ${label}?`)) return;
 
-      const updated = all.filter(e => String(e.id) !== String(entryId));
-      saveEntries(updated);
-      refreshAll();
+      try {
+        await deleteDoc(doc(db, "submissions", String(entryId)));
+      } catch (err) {
+        alert("Failed to delete entry from Firestore.");
+        console.error(err);
+      }
     }
 
     function filterByPeriod(entries, periodVal) {
@@ -720,178 +750,4 @@
       });
 
       orderEntries.forEach(e => {
-        orderCounts[e.item] = (orderCounts[e.item] || 0) + 1;
-      });
-
-      complaintEntries.forEach(e => {
-        complaintCounts[e.item] = (complaintCounts[e.item] || 0) + 1;
-      });
-
-      const notesEl = document.getElementById("complaintNotes");
-      const sortedComplaints = Object.entries(complaintCounts)
-        .filter(([, cnt]) => cnt > 0)
-        .sort((a, b) => b[1] - a[1]);
-
-      if (!sortedComplaints.length) {
-        notesEl.className = "alert-box";
-        notesEl.innerHTML = `<strong>Complaint Notes:</strong> No complaints in this selected period.`;
-      } else {
-        notesEl.className = "alert-box danger-alert";
-        notesEl.innerHTML = `
-          <div><strong>Highest Complaint Item:</strong> ${escapeHtml(sortedComplaints[0][0])} (${sortedComplaints[0][1]})</div>
-          <div style="margin-top:4px;font-size:0.82rem;"><strong>All Complaints:</strong> ${sortedComplaints.map(([k, v]) => `${escapeHtml(k)} (${v})`).join(", ")}</div>
-        `;
-      }
-
-      const sortedOrders = Object.entries(orderCounts).sort((a, b) => b[1] - a[1]);
-      const maxOrder = sortedOrders.length ? sortedOrders[0][1] : 0;
-
-      const growthItems = sortedOrders.filter(([, cnt]) => cnt > 0 && cnt >= Math.max(1, maxOrder * 0.5));
-      const lowItems = sortedOrders.filter(([, cnt]) => cnt === 0 || (maxOrder > 1 && cnt < maxOrder * 0.5));
-
-      document.getElementById("growthList").innerHTML = growthItems.length
-        ? growthItems.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
-        : `<span class="entry-meta">No high-growth orders yet in this period.</span>`;
-
-      document.getElementById("lowList").innerHTML = lowItems.length
-        ? lowItems.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
-        : `<span class="entry-meta">All items have strong movement.</span>`;
-
-      document.getElementById("complaintBreakdownList").innerHTML = sortedComplaints.length
-        ? sortedComplaints.map(([k, v]) => `<span class="pill">${escapeHtml(k)} (${v})</span>`).join("")
-        : `<span class="entry-meta">No complaints in this period.</span>`;
-
-      const activeOrders = sortedOrders.filter(([, cnt]) => cnt > 0);
-      const totalOrders = orderEntries.length;
-      document.getElementById("donutTotal").textContent = totalOrders;
-
-      const donutEl = document.getElementById("donutChart");
-      const legendEl = document.getElementById("donutLegend");
-
-      if (!totalOrders) {
-        donutEl.style.background = "#e0e7e1";
-        legendEl.innerHTML = `<p class="entry-meta">No orders in selected period for round chart.</p>`;
-      } else {
-        let currentDeg = 0;
-        const segments = activeOrders.map(([itemName, cnt], idx) => {
-          const color = CHART_COLORS[idx % CHART_COLORS.length];
-          const deg = (cnt / totalOrders) * 360;
-          const start = currentDeg.toFixed(2);
-          const end = (currentDeg + deg).toFixed(2);
-          currentDeg += deg;
-          return `${color} ${start}deg ${end}deg`;
-        });
-        donutEl.style.background = `conic-gradient(${segments.join(", ")})`;
-
-        legendEl.innerHTML = activeOrders.map(([itemName, cnt], idx) => {
-          const color = CHART_COLORS[idx % CHART_COLORS.length];
-          const pct = Math.round((cnt / totalOrders) * 100);
-          return `
-            <div class="legend-item">
-              <span class="dot" style="background:${color};"></span>
-              <span><strong>${escapeHtml(itemName)}</strong>: ${cnt} (${pct}%)</span>
-            </div>
-          `;
-        }).join("");
-      }
-
-      const top3 = activeOrders.slice(0, 3);
-      const zeroOrLow = sortedOrders.filter(([, cnt]) => cnt === 0).slice(0, 6);
-      document.getElementById("salesRanking").innerHTML = `
-        <div style="margin-bottom:10px;">
-          <strong>Top Selling:</strong>
-          ${top3.length ? top3.map(([k, v]) => `${escapeHtml(k)} (${v})`).join(", ") : "None"}
-        </div>
-        <div>
-          <strong>Zero / Not Ordered Yet:</strong>
-          ${zeroOrLow.length ? zeroOrLow.map(([k]) => escapeHtml(k)).join(", ") : "All items ordered"}
-        </div>
-      `;
-
-      const filteredList = periodEntries.filter(e => typeFilter === "ALL" || e.type === typeFilter);
-      document.getElementById("entryCount").textContent = filteredList.length;
-      document.getElementById("sheetCount").textContent = filteredList.length;
-
-      const listEl = document.getElementById("entriesList");
-      const sheetEl = document.getElementById("customerSheetList");
-
-      if (!filteredList.length) {
-        listEl.innerHTML = `<p class="entry-meta">No entries found for this filter.</p>`;
-        sheetEl.innerHTML = `<p class="entry-meta">No customer entries found for this filter.</p>`;
-        return;
-      }
-
-      listEl.innerHTML = filteredList.map(entry => `
-        <div class="entry-item ${entry.type === "Complaint" ? "complaint-card" : ""}">
-          <div class="entry-top">
-            <span class="badge badge-${entry.type}">${entry.type}</span>
-            <span class="entry-meta">${escapeHtml(entry.timestamp)}</span>
-          </div>
-          <div><strong>${escapeHtml(entry.name)}</strong> • ${escapeHtml(entry.phone)} • <em>${escapeHtml(entry.item)}</em></div>
-          <div class="entry-details">${escapeHtml(entry.details)}</div>
-          <div class="entry-actions">
-            <a class="wa-link-btn" href="${buildWhatsAppUrl(entry)}" target="_blank" rel="noopener">Redirect to WhatsApp</a>
-            <button type="button" class="btn-del-single" onclick="deleteSingleEntry('${String(entry.id)}')">Delete</button>
-          </div>
-        </div>
-      `).join("");
-
-      sheetEl.innerHTML = filteredList.map((entry, index) => `
-        <div class="seq-card ${entry.type === "Complaint" ? "seq-complaint" : ""}">
-          <div class="seq-header">
-            <span>#${index + 1} • ${escapeHtml(entry.timestamp)}</span>
-            <button type="button" class="btn-del-single" onclick="deleteSingleEntry('${String(entry.id)}')">Delete</button>
-          </div>
-          <div class="seq-lines">
-            <div><strong>Name:</strong> ${escapeHtml(entry.name)}</div>
-            <div><strong>Mobile Number:</strong> ${escapeHtml(entry.phone)}</div>
-            <div><strong>Type:</strong> ${escapeHtml(entry.type)}</div>
-            <div><strong>Item:</strong> ${escapeHtml(entry.item)}</div>
-            <div><strong>Details:</strong> ${escapeHtml(entry.details)}</div>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function exportCSV() {
-      const entries = getEntries();
-      if (!entries.length) return alert("No data to export.");
-      const headers = ["Timestamp", "Type", "Name", "Phone", "Item", "Details"];
-      const rows = entries.map(r => [r.timestamp, r.type, r.name, r.phone, r.item, r.details].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
-      const csv = [headers.join(","), ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sk_greens_submissions.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function clearEntries() {
-      if (!confirm("Clear all saved entries from this browser?")) return;
-      saveEntries([]);
-      refreshAll();
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    window.addEventListener("storage", (e) => {
-      if (e.key === STORAGE_KEY) {
-        checkForNewEntries();
-      }
-    });
-
-    setInterval(checkForNewEntries, 2000);
-
-    initKnownIds();
-    refreshAll();
-  </script>
-</body>
-</html>
+        orderCounts[e.item
