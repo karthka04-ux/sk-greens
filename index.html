@@ -166,14 +166,14 @@
     import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyCDSTacop56eCbq1Vv-yFYKg9",
+      apiKey: "AIzaSyCDSTadopS6cBqiVv-yFYKg9O24zGaKXvM",
       authDomain: "sk-greens.firebaseapp.com",
       projectId: "sk-greens",
       storageBucket: "sk-greens.firebasestorage.app",
       messagingSenderId: "329221461150",
-      appId: "1:329221461150:web:b9fab32c7ed7oecs94d7bf",
+      appId: "1:329221461150:web:b9fab32c7ed7cec694d78f",
       measurementId: "G-2E6HR8723C"
-    };[span_4](start_span)[span_4](end_span)
+    };
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -220,11 +220,13 @@
         timestamp: new Date().toLocaleString("en-IN")
       };
 
+      let dbSaved = false;
       try {
         await setDoc(doc(db, "submissions", String(numericId)), {
           ...entry,
           id: String(numericId)
         });
+        dbSaved = true;
       } catch (err) {
         console.warn("Firestore save fallback to localStorage:", err);
         saveFallbackLocal(entry);
@@ -233,7 +235,7 @@
       const waUrl = buildWhatsAppUrl(entry);
       const statusEl = document.getElementById("statusMsg");
       statusEl.style.display = "block";
-      statusEl.innerHTML = `Submitted! Opening WhatsApp... <a href="${waUrl}" target="_blank" rel="noopener">Open WhatsApp</a>`;
+      statusEl.innerHTML = `${dbSaved ? "Saved to Cloud!" : "Saved Locally!"} Opening WhatsApp... <a href="${waUrl}" target="_blank" rel="noopener">Open WhatsApp</a>`;
 
       document.getElementById("customerForm").reset();
       btn.disabled = false;
