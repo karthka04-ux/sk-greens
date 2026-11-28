@@ -530,12 +530,12 @@
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyCDSTacop56eCbq1Vv-yFYKg9",
+      apiKey: "AIzaSyCDSTadopS6cBqiVv-yFYKg9O24zGaKXvM",
       authDomain: "sk-greens.firebaseapp.com",
       projectId: "sk-greens",
       storageBucket: "sk-greens.firebasestorage.app",
       messagingSenderId: "329221461150",
-      appId: "1:329221461150:web:b9fab32c7ed7oecs94d7bf",
+      appId: "1:329221461150:web:b9fab32c7ed7cec694d78f",
       measurementId: "G-2E6HR8723C"
     };
 
@@ -727,6 +727,43 @@
       return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
     }
 
+    function renderDonutChart(orderCounts, totalOrders) {
+      const chartEl = document.getElementById("donutChart");
+      const legendEl = document.getElementById("donutLegend");
+      document.getElementById("donutTotal").textContent = totalOrders;
+
+      if (!totalOrders) {
+        chartEl.style.background = "#e0e7e1";
+        legendEl.innerHTML = `<div class="entry-meta">No orders in selected period.</div>`;
+        return;
+      }
+
+      let currentDeg = 0;
+      const slices = [];
+      const legendHtml = [];
+
+      ALL_ITEMS.forEach((item, idx) => {
+        const count = orderCounts[item] || 0;
+        if (count > 0) {
+          const deg = (count / totalOrders) * 360;
+          const color = CHART_COLORS[idx % CHART_COLORS.length];
+          const pct = ((count / totalOrders) * 100).toFixed(1);
+          slices.push(`${color} ${currentDeg.toFixed(2)}deg ${(currentDeg + deg).toFixed(2)}deg`);
+          currentDeg += deg;
+
+          legendHtml.push(`
+            <div class="legend-item">
+              <span class="dot" style="background:${color};"></span>
+              <span><strong>${item}:</strong> ${count} (${pct}%)</span>
+            </div>
+          `);
+        }
+      });
+
+      chartEl.style.background = `conic-gradient(${slices.join(", ")})`;
+      legendEl.innerHTML = legendHtml.join("");
+    }
+
     function refreshAll() {
       const periodVal = document.getElementById("periodFilter").value;
       const typeFilter = document.getElementById("filterType").value;
@@ -750,4 +787,191 @@
       });
 
       orderEntries.forEach(e => {
-        orderCounts[e.item
+        orderCounts[e.item] = (orderCounts[e.item] || 0) + 1;
+      });
+      complaintEntries.forEach(e => {
+        complaintCounts[e.item] = (complaintCounts[e.item] || 0) + 1;
+      });
+
+      const notesEl = document.getElementById("complaintNotes");
+      if (!complaintEntries.length) {
+        notesEl.className = "alert-box";
+        notesEl.innerHTML = "<strong>No complaints</strong> in the selected period.";
+      } else {
+        notesEl.className = "alert-box danger-alert";
+        notesEl.innerHTML = `<strong>Attention (${complaintEntries.length} Complaints):</strong><br>` +
+          complaintEntries.map(c => `• <b>${c.item}</b> (${c.name}): ${c.details}`).join("<br>");
+      }
+
+      const growthItems = ALL_ITEMS.filter(it => orderCounts[it] >= 2).sort((a, b) => orderCounts[b] - orderCounts[a]);
+      const lowItems = ALL_ITEMS.filter(it => orderCounts[it] <= 1);
+      const compItems = ALL_ITEMS.filter(it => complaintCounts[it] > 0).sort((a, b) => complaintCounts[b] - complaintCounts[a]);
+
+      document.getElementById("growthList").innerHTML = growthItems.length
+        ? growthItems.map(it => `<span class="pill">${it}: ${orderCounts[it]} orders</span>`).join("")
+        : `<span class="entry-meta">No high-growth items (2+ orders) yet.</span>`;
+
+      document.getElementById("lowList").innerHTML = lowItems.length
+        ? lowItems.map(it => `<span class="pill">${it}: ${orderCounts[it]} order${orderCounts[it] === 1 ? "" : "s"}</span>`).join("")
+        : `<span class="entry-meta">All items have 2+ orders.</span>`;
+
+      document.getElementById("complaintBreakdownList").innerHTML = compItems.length
+        ? compItems.map(it => `<span class="pill" style="color:#b71c1c;">${it}: ${complaintCounts[it]} complaint${complaintCounts[it] === 1 ? "" : "s"}</span>`).join("")
+        : `<span class="entry-meta">No item complaints recorded.</span>`;
+
+      renderDonutChart(orderCounts, orderEntries.length);
+
+      const ranked = [...ALL_ITEMS].sort((a, b) => orderCounts[b] - orderCounts[a]);
+      document.getElementById("salesRanking").innerHTML = ranked.map((it, i) => `
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eef3ee;font-size:0.88rem;">
+          <span><b>#${i + 1}</b> ${it}</span>
+          <span><b>${orderCounts[it]}</b> orders</span>
+        </div>
+      `).join("");
+
+      const filtered = typeFilter === "ALL"
+        ? periodEntries
+        : periodEntries.filter(e => e.type === typeFilter);
+
+      document.getElementById("entryCount").textContent = filtered.length;
+      const listEl = document.getElementById("entriesList");
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<p class="entry-meta">No entries found for this filter.</p>`;
+      } else {
+        listEl.innerHTML = filtered.map(item => `
+          <div class="entry-item ${item.type === "Complaint" ? "complaint-card" : ""}">
+            <div class="entry-top">
+              <span class="badge badge-${item.type}">${item.type}</span>
+              <span class="entry-meta">${item.timestamp || ""}</span>
+            </div>
+            <div><strong>${item.name}</strong> • ${item.phone} • <b>${item.item}</b></div>
+            <div class="entry-details">${item.details}</div>
+            <div class="entry-actions">
+              <a class="wa-link-btn" target="_blank" rel="noopener" href="${buildWhatsAppUrl(item)}">WhatsApp</a>
+              <button type="button" class="btn-del-single" onclick="deleteSingleEntry('${item.id}')">Delete</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("sheetCount").textContent = filtered.length;
+      const sheetEl = document.getElementById("customerSheetList");
+      if (!filtered.length) {
+        sheetEl.innerHTML = `<p class="entry-meta">No customer entries available for the selected filter.</p>`;
+      } else {
+        sheetEl.innerHTML = filtered.map((item, idx) => `
+          <div class="seq-card ${item.type === "Complaint" ? "seq-complaint" : ""}">
+            <div class="seq-header">
+              <span>Customer #${idx + 1}</span>
+              <span>${item.timestamp || ""}</span>
+            </div>
+            <div class="seq-lines">
+              <div><strong>Name:</strong> ${item.name}</div>
+              <div><strong>Mobile Number:</strong> ${item.phone}</div>
+              <div><strong>Type:</strong> ${item.type}</div>
+              <div><strong>Item:</strong> ${item.item}</div>
+              <div><strong>Details:</strong> ${item.details}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function clearEntries() {
+      if (!confirm("Delete all saved entries from Cloud Firestore?")) return;
+      try {
+        const snap = await getDocs(submissionsRef);
+        const batch = writeBatch(db);
+        snap.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      } catch (err) {
+        alert("Failed to clear entries from Firestore.");
+        console.error(err);
+      }
+    }
+
+    function exportCSV() {
+      const entries = getEntries();
+      if (!entries.length) {
+        alert("No data to export.");
+        return;
+      }
+      const headers = ["ID", "Type", "Name", "Phone", "Item", "Details", "Timestamp"];
+      const rows = entries.map(e => [
+        e.id, e.type, e.name, e.phone, e.item,
+        `"${String(e.details || "").replace(/"/g, '""')}"`,
+        `"${String(e.timestamp || "").replace(/"/g, '""')}"`
+      ].join(","));
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `sk_greens_submissions_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    window.refreshAll = refreshAll;
+    window.clearEntries = clearEntries;
+    window.exportCSV = exportCSV;
+    window.switchOwnerPage = switchOwnerPage;
+    window.printCurrentOrSheet = printCurrentOrSheet;
+    window.toggleSoundAlert = toggleSoundAlert;
+    window.hideToast = hideToast;
+    window.deleteSingleEntry = deleteSingleEntry;
+
+    function startRealtimeListener() {
+      const q = query(submissionsRef, orderBy("id", "desc"));
+      onSnapshot(q, (snapshot) => {
+        const docs = [];
+        const currentIds = new Set();
+
+        snapshot.forEach((d) => {
+          const data = d.data();
+          const numericId = Number(data.id) || Number(d.id) || 0;
+          const entry = {
+            id: numericId,
+            docId: d.id,
+            type: data.type || "Order",
+            name: data.name || "",
+            phone: data.phone || "",
+            item: data.item || "General",
+            details: data.details || "",
+            timestamp: data.timestamp || ""
+          };
+          docs.push(entry);
+          currentIds.add(String(d.id));
+        });
+
+        if (hasInitialSnapshot) {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === "added" && !lastKnownIds.has(String(change.doc.id))) {
+              const data = change.doc.data();
+              triggerIncomingAlert({
+                type: data.type || "Order",
+                name: data.name || "Customer",
+                phone: data.phone || "",
+                item: data.item || "General",
+                details: data.details || ""
+              });
+            }
+          });
+        }
+
+        cachedEntries = docs;
+        lastKnownIds = currentIds;
+        hasInitialSnapshot = true;
+        refreshAll();
+      }, (err) => {
+        console.error("Firestore listener failed:", err);
+      });
+    }
+
+    migrateLocalStorageIfNeeded().finally(() => {
+      startRealtimeListener();
+    });
+  </script>
+</body>
+</html>
